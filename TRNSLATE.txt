@@ -1,0 +1,11 @@
+DoomPlayer_damage = "1:255=%[0, 0, 0]:[0.4, 1, 0.4]"
+HereticPlayer_damage = "1:255=%[0, 0, 0]:[0.34, 0.46, 0.34]"
+MagePlayer_damage = "1:255=%[0, 0, 0]:[1, 0, 0]"
+FighterPlayer_damage = "1:255=%[0, 0, 0]:[0.2, 1, 0.2]"
+ClericPlayer_damage = "1:255=%[0, 0, 0]:[0.2, 0.8, 1]"
+StrifePlayer_damage = "1:255=%[0, 0, 0]:[0.52, 0.56, 0.84]"
+ChexPlayer_damage = "1:255=%[0, 0, 0]:[0.4, 0.4, 1]"
+
+Susie_damage = "1:255=%[0, 0, 0]:[0.8, 0.6, 0.8]"
+Ralsei_damage = "1:255=%[0, 0, 0]:[0.5, 1, 0.5]"
+Noelle_damage = "1:255=%[0, 0, 0]:[0.95, 1, 0.35]"

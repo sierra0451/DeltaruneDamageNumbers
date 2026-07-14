@@ -1,0 +1,76 @@
+struct DmgNumsEvent
+{
+	Actor victim, source, inflictor;
+	int amount;
+	double height; // used for if victim is killed, and thus immediately reduces height
+}
+
+class DeltaruneDmgNums : EventHandler
+{
+	DmgNumsEvent[300] damageEvents;
+	Vector3 viewPos;
+	
+	override void WorldTick()
+	{
+		if (!damageEvents.Size())
+			return;
+		
+		for (int i = 0; i < damageEvents.Size(); i++)
+		{
+			if (!damageEvents[i].victim)
+				continue;
+			if (damageEvents[i].amount <= 0)
+				continue;
+			
+			DeltaDamagePopup.SpawnNumbers(damageEvents[i].victim,
+				damageEvents[i].source, damageEvents[i].amount);
+			
+			damageEvents[i].victim = null;
+			damageEvents[i].source = null;
+			damageEvents[i].amount = 0;
+		}
+	}
+	
+	override void WorldThingDamaged(WorldEvent e)
+	{
+		if (!e.thing || e.damage <= 0)
+			return;
+		if (e.thing is "LostSoul" && e.inflictor is "PainElemental")
+			return;
+		
+		for (int i = 0; i < damageEvents.Size(); i++)
+		{
+			if (damageEvents[i].victim == e.thing && damageEvents[i].source == e.damageSource)
+			{
+				damageEvents[i].amount += e.damage;
+				break;
+			}
+			
+			if (!damageEvents[i].victim)
+			{
+				damageEvents[i].victim = e.thing;
+				damageEvents[i].source = e.damageSource;
+				damageEvents[i].inflictor = e.inflictor;
+				damageEvents[i].amount = e.damage;
+				break;
+			}
+		}
+	}
+	
+	override void NetworkProcess(ConsoleEvent e)
+	{
+		if (e.IsManual)
+			return;
+		if (!playerInGame[e.player])
+			return;
+		
+		if (e.name ~== "DeltaUpdateViewPos")
+			viewPos = (e.args[0], e.args[1], e.args[2]);
+	}
+	
+	override void RenderUnderlay(RenderEvent e)
+	{
+		EventHandler.SendNetworkEvent("DeltaUpdateViewPos",
+			int(e.viewPos.x), int(e.viewPos.y), int(e.viewPos.z));
+	}
+}

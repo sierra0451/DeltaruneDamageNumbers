@@ -1,0 +1,258 @@
+class DeltaDamagePopup : Actor
+{
+	const FADE_MIN_DISTANCE = 10.0;
+	const FADE_MAX_DISTANCE = 150.0;
+	
+	int timer, scaleUpTime, popUpTime, bounceTime, holdTime, fadeTime, place,
+		value, totalDigits;
+	double startVelZ, bounceVelZ;
+	Vector3 randomVel;
+	
+	property ScaleUpTime: scaleUpTime;
+	property PopUpTime: popUpTime;
+	property BounceTime: bounceTime;
+	property HoldTime: holdTime;
+	property FadeTime: fadeTime;
+	property StartVelZ: startVelZ;
+	property BounceVelZ: bounceVelZ;
+	
+	Default
+	{
+		DeltaDamagePopup.ScaleUpTime 3;
+		DeltaDamagePopup.PopUpTime 13;
+		DeltaDamagePopup.BounceTime 8;
+		DeltaDamagePopup.HoldTime TICRATE;
+		DeltaDamagePopup.FadeTime floor(TICRATE * 0.5);
+		DeltaDamagePopup.StartVelZ 5.;
+		DeltaDamagePopup.BounceVelZ 1.2; // 5/4
+		RenderStyle "Translucent";
+		
+		+NOINTERACTION;
+		+SQUAREPIXELS;
+		+BRIGHT;
+		+INVISIBLEINMIRRORS;
+		+FORCEXYBILLBOARD;
+		+MASTERNOSEE;
+	}
+	
+	States
+	{
+		Spawn:
+			DDAM A 1 A_SetNumber;
+			Wait;
+		Minus:
+			DDAM A -1;
+			Stop;
+		Plus:
+			DDAM B -1;
+			Stop;
+		Digit0:
+			DDAM C -1;
+			Stop;
+		Digit1:
+			DDAM D -1;
+			Stop;
+		Digit2:
+			DDAM E -1;
+			Stop;
+		Digit3:
+			DDAM F -1;
+			Stop;
+		Digit4:
+			DDAM G -1;
+			Stop;
+		Digit5:
+			DDAM H -1;
+			Stop;
+		Digit6:
+			DDAM I -1;
+			Stop;
+		Digit7:
+			DDAM J -1;
+			Stop;
+		Digit8:
+			DDAM K -1;
+			Stop;
+		Digit9:
+			DDAM L -1;
+			Stop;
+	}
+	
+	override void BeginPlay()
+	{
+		startVelZ += randomVel.z;
+		vel = (vel.x + randomVel.x, vel.y + randomVel.y, startVelZ);
+		
+		Super.BeginPlay();
+	}
+	
+	override void PostBeginPlay()
+	{
+		Super.PostBeginPlay();
+		
+		TextureID texID;
+		texID = curState.GetSpriteTexture(0);
+		int width = TexMan.GetSize(texID);
+		
+		double xOffset = (width+1) * (-(totalDigits/2) + (place-1));
+		A_SpriteOffset(xOffset, 0);
+	}
+	
+	override void Tick()
+	{
+		Super.Tick();
+		if (IsFrozen())
+			return;
+		
+		alpha = GetFadeAlpha();
+		
+		timer++;
+		int tempTime = timer; // using this to make code easier to debug and read
+		
+		if (tempTime < popUpTime)
+		{
+			if (tempTime <= scaleUpTime)
+				A_SetScale(4 - 3*((float(tempTime)/scaleUpTime)**2), (float(tempTime) / scaleUpTime)**2);
+			
+			vel.z -= 2. * startVelZ / popUpTime;
+			return;
+		}
+		
+		if (tempTime == popUpTime)
+			vel = (0, 0, 0);
+		
+		tempTime -= popUpTime;
+		
+		if (!tempTime)
+		{
+			vel.z = bounceVelZ;
+			return;
+		}
+		else if (tempTime < bounceTime)
+		{
+			double reduceAmount = 2 * bounceVelZ / bounceTime;
+			vel.z -= reduceAmount;
+			return;
+		}
+		else if (tempTime == bounceTime)
+			vel.z = 0;
+		
+		tempTime -= bounceTime;
+		
+		if (tempTime <= holdTime)
+			return;
+		
+		tempTime -= holdTime;
+		
+		vel.z = 1;
+		A_SetScale(1, 0.9 + (tempTime)*2./TICRATE);
+		let finalFadeAlpha = 1 - double(tempTime) / fadeTime;
+		
+		if (finalFadeAlpha <= 0)
+		{
+			Destroy();
+			return;
+		}
+		
+		alpha *= finalFadeAlpha;
+	}
+	
+	double GetFadeAlpha()
+	{
+		let ev = DeltaruneDmgNums(EventHandler.Find('DeltaruneDmgNums'));
+		if (!ev)
+			return 1.;
+		
+		let diff = level.Vec3Diff(pos, ev.viewPos),
+			dist = diff.Length();
+		
+		if (dist > FADE_MAX_DISTANCE)
+			return 1.;
+		
+		let factor = (dist-FADE_MIN_DISTANCE) / (FADE_MAX_DISTANCE-FADE_MIN_DISTANCE);
+		return factor * 0.9 + 0.1;
+	}
+	
+	static DeltaDamagePopup SpawnPopup(class<DeltaDamagePopup> cls, Actor thing,
+		Actor source = null, float zOffset = 0)
+	{
+		if (source == thing)
+			source = null;
+		
+		let posDiff = source? level.Vec3Diff(thing.pos, source.pos)
+			: (cos(thing.angle), sin(thing.angle), 0.);
+		
+		posDiff.z = 0;
+		posDiff = posDiff.Unit();
+		let position = thing.pos + (posDiff * (thing.radius+5));
+		
+		let targetZ = thing.height/2. + thing.pos.z;
+		
+		if (thing.health <= 0)
+			targetZ = GetDefaultByType(thing.GetClass()).height/2. + thing.pos.z;
+		
+		position.z = targetZ + zOffset;
+		
+		let popup = DeltaDamagePopup(Spawn(cls, position));
+		popup.vel = (posDiff.x * thing.radius/20., posDiff.y * thing.radius/20.,
+			popup.vel.z);
+		popup.master = thing;
+		return popup;
+	}
+	
+	static void SpawnNumbers(Actor thing, Actor source, int dmg)
+	{
+		if (source == thing)
+			source = null;
+		
+		let damageStr = "" .. dmg,
+			totalDigits = damageStr.Length()-1,
+			trans = '',
+			randomVel = (cfrandom(0.3, 0.5), cfrandom(0.3, 0.5), cfrandom(-3, 0)),
+			randomZShift = cfrandom(-5, 5);
+		
+		if (source)
+			trans = source.GetClassName() .. '_damage';
+		
+		for (uint i = 0; i <= totalDigits; i++)
+		{
+			let num = SpawnPopup("DeltaDamagePopup", thing, source, randomZShift);
+			num.place = i;
+			num.totalDigits = totalDigits;
+			num.value = damageStr.ByteAt(i) - 48;
+			num.A_SetTranslation(trans);
+			num.randomVel = randomVel;
+		}
+	}
+	
+	action state A_SetNumber()
+	{
+		switch (invoker.value)
+		{
+			case -3:
+				return ResolveState("Minus");
+			case 0:
+				return ResolveState("Digit0");
+			case 1:
+				return ResolveState("Digit1");
+			case 2:
+				return ResolveState("Digit2");
+			case 3:
+				return ResolveState("Digit3");
+			case 4:
+				return ResolveState("Digit4");
+			case 5:
+				return ResolveState("Digit5");
+			case 6:
+				return ResolveState("Digit6");
+			case 7:
+				return ResolveState("Digit7");
+			case 8:
+				return ResolveState("Digit8");
+			case 9:
+				return ResolveState("Digit9");
+			default:
+				return ResolveState(null);
+		}
+	}
+}
